@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+*.log
+zapier-apps.json
+zapier-apps.csv
+zapier-apps-seen.json
+node_modules/

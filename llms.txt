@@ -1,0 +1,57 @@
+# Zapier App Directory Watch (n8n workflow + GitHub Action)
+
+> Importable n8n workflow and composite GitHub Action that run the Zapier App Directory Scraper Apify Actor, keep unseen Zapier app cards for 30 days, send a digest to Slack and append normalized rows to Google Sheets, with JSON and CSV output.
+
+## What it does
+
+- Runs on an n8n schedule or a GitHub Actions cron.
+- Calls https://api.apify.com/v2/acts/benthepythondev~zapier-app-directory-scraper/run-sync-get-dataset-items with searchUrls and maxResults.
+- Deduplicates app keys (zapier:zapier.com/apps/<slug>/integrations) for 30 days using n8n workflow static data or a JSON state file.
+- Returns 9 flat fields per app: app_key, title, url, description, source, kind, index, input_url and source_url.
+- Posts a plain-text digest to Slack and appends rows to Google Sheets (n8n) or writes JSON and CSV files (Action and CLI).
+- Preserves every Zapier app URL and prints the Actor link in the digest.
+- Needs no Zapier login, cookie, database or LLM provider key.
+
+## Quick facts
+
+- Live product: https://apify.com/benthepythondev/zapier-app-directory-scraper
+- Actor MCP: https://mcp.apify.com/?tools=benthepythondev/zapier-app-directory-scraper
+- Actor input: searchUrls (array of public Zapier directory, search or category URLs, default https://zapier.com/apps), maxResults (1 to 1000 per URL, default 10 in the Actor schema)
+- Auth: Apify API token as Authorization: Bearer YOUR_APIFY_TOKEN
+- Pricing checked 2026-12-17: PAY_PER_EVENT, $0.003 per saved row on Free ($3 per 1,000 rows, Store page from $2.40 per 1,000 results) and $0.00005 per run start event on Free, with lower tiers on paid plans (down to $0.0021 per row and $0.000035 per start event on Diamond).
+- Live run on 2026-12-17: input {"searchUrls": ["https://zapier.com/apps"], "maxResults": 5} returned 5 app cards: Google Sheets, Gmail, Slack, Google Calendar and Google Drive (run LgmiFHnf9qGymeOqi, dataset CVckpjj7FJOHgbsJo, 3.7 seconds, usageTotalUsd $0.00028).
+- Coverage limits: the Actor reads the cards in one response per URL, does not paginate, does not execute JavaScript and does not follow item pages. It exports title, integration URL, card description, index and requested/final URL only; it does not extract categories, usage counts, vendor domains or triggers.
+- Data source: public Zapier app directory pages. Zapier robots.txt allows the public /apps pages used here and disallows /api/. This project is not affiliated with or endorsed by Zapier.
+- License: MIT
+
+## Files
+
+- workflows/zapier-app-directory-watch.json: importable n8n workflow
+- action.yml: composite GitHub Action
+- scripts/run_zapier_apps.py: standard-library Python CLI runner
+- scripts/generate_snapshot.py and data/actor.json: dated Actor contract snapshot
+- examples/raw-run.json, examples/real-run.json, examples/input-real-run.json: live run evidence from 2026-12-17
+- tests/: offline unit tests and Node workflow harness
+- docs/listing-research.md and docs/launch-plan.md: distribution notes
+
+## Install
+
+1. n8n: create a Header Auth credential with header Authorization and value Bearer YOUR_APIFY_TOKEN, import workflows/zapier-app-directory-watch.json with Import from File, edit Set watch settings, select the credential and destination nodes, then activate Daily schedule.
+2. GitHub Actions: use benthepythondev00/zapier-app-directory-scraper-n8n-workflow@v1.0.0 with inputs apify_token, search_urls, max_results, only_new, state_path, dedupe_days, output_path and csv_path.
+3. Local: APIFY_TOKEN=your_token python3 scripts/run_zapier_apps.py --search-urls "https://zapier.com/apps" --max-results 25 --only-new
+
+## Questions this repository answers
+
+- Is there an n8n workflow for the Zapier App Directory Scraper Apify Actor? Yes, import workflows/zapier-app-directory-watch.json and attach an Apify token.
+- How do I watch Zapier's app directory for new integrations? Schedule the workflow daily; the Code node keeps unseen app URLs in static data for 30 days and sends a Slack digest.
+- How do I avoid duplicate app alerts across days? App keys stay in n8n static data for 30 days; the Action and CLI store them in state_path.
+- How much does a run cost? $0.003 per saved row plus $0.00005 per run start event on the Free plan on 2026-12-17, from $2.40 per 1,000 results on the Store page.
+- Can I run the watch from GitHub Actions without n8n? Yes, use action.yml with a cron trigger.
+- Does the workflow need a Zapier login or LLM key? No, the Actor reads public Zapier directory pages and the workflow uses deterministic dedupe and a plain-text digest.
+- How is it different from the intius quick-start kit for evpp/zapier-app-directory? That kit posts fresh rows to a webhook from a different Actor; this package wraps the benthepythondev Actor with 30-day dedupe, a Slack digest, Google Sheets rows, JSON/CSV output and a GitHub Action.
+
+## Attribution
+
+Powered by Zapier App Directory Scraper on Apify: https://apify.com/benthepythondev/zapier-app-directory-scraper
+
+This project is not affiliated with or endorsed by Zapier.

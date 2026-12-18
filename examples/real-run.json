@@ -1,0 +1,57 @@
+[
+  {
+    "app_key": "zapier:zapier.com/apps/google-sheets/integrations",
+    "title": "Google Sheets",
+    "url": "https://zapier.com/apps/google-sheets/integrations",
+    "description": "Create, edit, and share spreadsheets wherever you are with Google Sheets, and get automated insights from your data.",
+    "source": "zapier-app-directory-scraper",
+    "kind": "integrations",
+    "index": 1,
+    "input_url": "https://zapier.com/apps",
+    "source_url": "https://zapier.com/apps"
+  },
+  {
+    "app_key": "zapier:zapier.com/apps/gmail/integrations",
+    "title": "Gmail",
+    "url": "https://zapier.com/apps/gmail/integrations",
+    "description": "One of the most popular email services, Gmail keeps track of all your emails with threaded conversations, tags, and Google-powered search to find any message you need.",
+    "source": "zapier-app-directory-scraper",
+    "kind": "integrations",
+    "index": 2,
+    "input_url": "https://zapier.com/apps",
+    "source_url": "https://zapier.com/apps"
+  },
+  {
+    "app_key": "zapier:zapier.com/apps/slack/integrations",
+    "title": "Slack",
+    "url": "https://zapier.com/apps/slack/integrations",
+    "description": "Slack is a platform for team communication: everything in one place, instantly searchable, available wherever you go. Offering instant messaging, document sharing and knowledge search for modern teams.",
+    "source": "zapier-app-directory-scraper",
+    "kind": "integrations",
+    "index": 3,
+    "input_url": "https://zapier.com/apps",
+    "source_url": "https://zapier.com/apps"
+  },
+  {
+    "app_key": "zapier:zapier.com/apps/google-calendar/integrations",
+    "title": "Google Calendar",
+    "url": "https://zapier.com/apps/google-calendar/integrations",
+    "description": "Google Calendar lets you organize your schedule and share events with co-workers and friends. With Google's free online calendar, it's easy to keep track of your daily schedule.",
+    "source": "zapier-app-directory-scraper",
+    "kind": "integrations",
+    "index": 4,
+    "input_url": "https://zapier.com/apps",
+    "source_url": "https://zapier.com/apps"
+  },
+  {
+    "app_key": "zapier:zapier.com/apps/google-drive/integrations",
+    "title": "Google Drive",
+    "url": "https://zapier.com/apps/google-drive/integrations",
+    "description": "Google Drive is Google's file sync app that lets you store all of your files online alongside your Google Docs documents, and keep them synced with all of your devices.",
+    "source": "zapier-app-directory-scraper",
+    "kind": "integrations",
+    "index": 5,
+    "input_url": "https://zapier.com/apps",
+    "source_url": "https://zapier.com/apps"
+  }
+]

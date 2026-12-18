@@ -1,0 +1,300 @@
+{
+  "name": "Send new Zapier app directory alerts to Slack and Sheets",
+  "nodes": [
+    {
+      "name": "Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -780,
+        -360
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 340,
+        "content": "## New Zapier app directory alerts\n\nRuns the [Zapier App Directory Scraper](https://apify.com/benthepythondev/zapier-app-directory-scraper) Actor on a schedule, keeps only unseen app cards, and sends a digest to Slack plus optional Google Sheets rows.\n\n**Who it is for:** SaaS partnership and biz-dev teams, integration market researchers, agencies and automation builders watching Zapier's public app directory.\n\n**How it works:** set your directory or category URLs below, attach an Apify token, run once to seed the snapshot, then activate the schedule. Seen app URLs live in n8n workflow static data for 30 days, so no database, Airtable base or LLM key is needed.\n\n**Requirements:** an Apify API token and a Header Auth credential named `Authorization: Bearer YOUR_APIFY_TOKEN`. Replace the Slack webhook and Google Sheet placeholders before activating.\n\nCosts come from Apify pay-per-event pricing on the Actor page. The Actor caps rows per URL with `maxResults` and does not follow item pages."
+      }
+    },
+    {
+      "name": "Configure your watch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        -320
+      ],
+      "parameters": {
+        "width": 360,
+        "height": 190,
+        "content": "### 1. Configure your watch\nEdit **Set watch settings**. `searchUrls` takes one or more Zapier directory or category URLs, one per line or comma separated. The default `https://zapier.com/apps` returns the first page of app cards. `maxResults` applies to each URL (1 to 1000). `dedupeDays` controls how long seen app URLs stay suppressed."
+      }
+    },
+    {
+      "name": "Authorize Apify",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        -320
+      ],
+      "parameters": {
+        "width": 360,
+        "height": 170,
+        "content": "### 2. Authorize Apify\nCreate an **HTTP Request** credential of type **Header Auth** with header name `Authorization` and value `Bearer YOUR_APIFY_TOKEN`. Select it on **Run Zapier App Directory Scraper**. Never paste a token into the workflow JSON."
+      }
+    },
+    {
+      "name": "How dedupe works",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        560,
+        -320
+      ],
+      "parameters": {
+        "width": 390,
+        "height": 190,
+        "content": "### 3. Keep only unseen apps\nThe Code node removes the Actor `no_results` marker, drops app URLs already seen in the last 30 days, normalizes duplicate URLs and builds a plain-text digest. On the first run every returned app is new, so run once to seed the snapshot. If nothing is new, Slack and Sheets are skipped."
+      }
+    },
+    {
+      "name": "Daily schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -500,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Set watch settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -220,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "zp1a2b3c4d5e1",
+              "name": "searchUrls",
+              "value": "https://zapier.com/apps",
+              "type": "string"
+            },
+            {
+              "id": "zp1a2b3c4d5e2",
+              "name": "maxResults",
+              "value": 25,
+              "type": "number"
+            },
+            {
+              "id": "zp1a2b3c4d5e3",
+              "name": "dedupeDays",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "zp1a2b3c4d5e4",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/YOUR/WEBHOOK",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Run Zapier App Directory Scraper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        80,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/benthepythondev~zapier-app-directory-scraper/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ searchUrls: $json.searchUrls ? $json.searchUrls.split(/[\\n,]/).map((s) => s.trim()).filter(Boolean) : [], maxResults: $json.maxResults }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "name": "Keep only new apps and build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const settings = $('Set watch settings').first().json;\nconst raw = $input.all().map((item) => item.json);\nconst rows = raw.flatMap((item) => (Array.isArray(item) ? item : [item]));\nconst dedupeDays = Number(settings.dedupeDays) > 0 ? Number(settings.dedupeDays) : 30;\nconst now = Date.now();\nconst cutoff = now - dedupeDays * 24 * 60 * 60 * 1000;\nconst state = $getWorkflowStaticData('global');\nconst existing = state.zapierDirectorySeen && typeof state.zapierDirectorySeen === 'object' ? state.zapierDirectorySeen : {};\nconst seen = {};\nfor (const [key, value] of Object.entries(existing)) {\n  if (typeof value === 'number' && value >= cutoff) seen[key] = value;\n}\nconst clean = (value) => String(value == null ? '' : value).replace(/\\s+/g, ' ').trim();\nconst appKey = (url) => {\n  try {\n    const parsed = new URL(url);\n    const host = parsed.hostname.toLowerCase().replace(/^www\\./, '');\n    const path = parsed.pathname.replace(/\\/+$/, '').toLowerCase();\n    return `zapier:${host}${path}`;\n  } catch (error) {\n    const fallback = clean(url).replace(/[?#].*$/, '').replace(/\\/+$/, '').toLowerCase();\n    return `zapier:${fallback}`;\n  }\n};\nconst seenThisRun = new Set();\nconst apps = [];\nfor (const row of rows) {\n  if (!row || typeof row !== 'object' || row.status === 'no_results') continue;\n  const url = clean(row.url);\n  const title = clean(row.title);\n  if (!url || !title) continue;\n  const key = appKey(url);\n  if (seenThisRun.has(key) || seen[key]) continue;\n  seenThisRun.add(key);\n  apps.push({\n    title,\n    url,\n    description: clean(row.description),\n    source: clean(row.source) || 'zapier-app-directory-scraper',\n    kind: clean(row.kind) || 'integrations',\n    index: row.index == null ? null : Number(row.index),\n    input_url: clean(row.input_url),\n    source_url: clean(row.source_url),\n    app_key: key,\n  });\n}\nfor (const app of apps) seen[app.app_key] = now;\nstate.zapierDirectorySeen = seen;\nif (!apps.length) return [];\napps.sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()));\nconst lines = apps.map((app, i) => {\n  let block = `${i + 1}. ${app.title}\\n${app.url}`;\n  if (app.description) block += `\\n${app.description.slice(0, 240)}`;\n  return block;\n});\nconst word = apps.length === 1 ? 'integration' : 'integrations';\nconst subject = `Zapier app directory: ${apps.length} new ${word}`;\nconst digest = `${subject}\\n\\n${lines.join('\\n\\n')}\\n\\nPowered by https://apify.com/benthepythondev/zapier-app-directory-scraper`;\nreturn [{ json: { count: apps.length, subject, digest, slackWebhookUrl: settings.slackWebhookUrl, apps } }];"
+      }
+    },
+    {
+      "name": "Send Slack digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        -120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": {{ JSON.stringify($json.subject + '\\n\\n' + $json.digest) }}\n}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "name": "Split app rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        760,
+        120
+      ],
+      "parameters": {
+        "fieldToSplitOut": "apps",
+        "options": {}
+      }
+    },
+    {
+      "name": "Append to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        120
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Zapier Apps"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Deliver the digest",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        240
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 150,
+        "content": "### 4. Deliver the digest\nReplace the Slack webhook URL in **Set watch settings** and the Google Sheet ID on **Append to Google Sheets**. Both destinations receive the same new apps; disable either node if you only need one. The digest and every row link back to the Actor page for cost and schema details."
+      }
+    }
+  ],
+  "connections": {
+    "Daily schedule": {
+      "main": [
+        [
+          {
+            "node": "Set watch settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set watch settings": {
+      "main": [
+        [
+          {
+            "node": "Run Zapier App Directory Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Zapier App Directory Scraper": {
+      "main": [
+        [
+          {
+            "node": "Keep only new apps and build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep only new apps and build digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack digest",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split app rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split app rows": {
+      "main": [
+        [
+          {
+            "node": "Append to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

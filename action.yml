@@ -1,0 +1,75 @@
+name: Zapier App Directory Watch
+description: Run the Zapier App Directory Scraper Apify Actor and save app rows, CSV and a plain-text digest for alerts.
+author: benthepythondev
+branding:
+  icon: grid
+  color: orange
+inputs:
+  apify_token:
+    description: Apify API token with permission to run Actors.
+    required: true
+  search_urls:
+    description: Zapier directory or category URLs, one per line or comma separated (up to 20). Defaults to https://zapier.com/apps.
+    required: false
+    default: https://zapier.com/apps
+  max_results:
+    description: Maximum app cards returned for each URL (1 to 1000).
+    required: false
+    default: '25'
+  only_new:
+    description: Set to true to drop app URLs already recorded in state_path within dedupe_days.
+    required: false
+    default: 'false'
+  state_path:
+    description: JSON file holding seen app keys and timestamps for duplicate prevention.
+    required: false
+    default: zapier-apps-seen.json
+  dedupe_days:
+    description: Number of days a seen app URL stays suppressed before it may alert again.
+    required: false
+    default: '30'
+  output_path:
+    description: File path for the JSON array of normalized app rows.
+    required: false
+    default: zapier-apps.json
+  csv_path:
+    description: File path for the flat CSV of normalized app rows.
+    required: false
+    default: zapier-apps.csv
+outputs:
+  count:
+    description: Number of saved app rows returned.
+    value: ${{ steps.run.outputs.count }}
+  digest:
+    description: Plain-text digest of the returned apps, ready for Slack or email.
+    value: ${{ steps.run.outputs.digest }}
+  output_path:
+    description: Path of the written JSON file.
+    value: ${{ steps.run.outputs.output_path }}
+  csv_path:
+    description: Path of the written CSV file.
+    value: ${{ steps.run.outputs.csv_path }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        APIFY_TOKEN: ${{ inputs.apify_token }}
+        ZAPIER_SEARCH_URLS: ${{ inputs.search_urls }}
+        ZAPIER_MAX_RESULTS: ${{ inputs.max_results }}
+        ZAPIER_ONLY_NEW: ${{ inputs.only_new }}
+        ZAPIER_STATE_PATH: ${{ inputs.state_path }}
+        ZAPIER_DEDUPE_DAYS: ${{ inputs.dedupe_days }}
+        ZAPIER_OUTPUT_PATH: ${{ inputs.output_path }}
+        ZAPIER_CSV_PATH: ${{ inputs.csv_path }}
+      run: |
+        extra=()
+        if [ "${{ inputs.only_new }}" = "true" ]; then
+          extra+=(--only-new)
+        fi
+        python3 "${{ github.action_path }}/scripts/run_zapier_apps.py" \
+          --output "${{ inputs.output_path }}" \
+          --csv-output "${{ inputs.csv_path }}" \
+          --github-output "$GITHUB_OUTPUT" \
+          "${extra[@]}"
